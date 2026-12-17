@@ -1,0 +1,9 @@
+## Abstract
+
+⟦**Background:** Multivariate NIR and MIR calibrations need costly reference analyses. From a small pilot set, analysts must judge whether more samples will reach a required error or whether it is unreachable. Which features of a calibration learning curve a pilot determines, and which only assumptions supply, is unknown.⟧
+
+⟦**Results:** The random-matrix risk of ridge regression reproduced ridge and PLS learning curves of 38 public calibration tasks (mean absolute log error 0.130 and 0.153). A pilot's cross-validation path detects a spectral mode only to a graded degree that vanishes below an effective-regularisation horizon, so weak-mode signal can be traded for noise within its sampling noise; a two-point bound limits every forecast built from that path. The labelled pilot data hold more information than the path, but a full-data marginal likelihood did not forecast better. Bayesian regularisation-path matching (B-RPM) makes the required prior explicit and transferable. It forecast gains better than the no-improvement rule, but the pilot's own cross-validated error stayed more accurate on the RMSEP level (0.262 vs 0.282; PLS 0.237 vs 0.253), and four of five confirmatory hypotheses failed. In nested sequential campaigns with independently set targets, B-RPM-guided planning reached attainable targets about as often as doubling (68% vs 72%) but spent 8% instead of 99% of the budget on unattainable ones.⟧
+
+⟦**Significance and novelty:** This is the first analysis of what a pilot's cross-validation path determines about a learning curve. Practical rule: use the pilot error for the current level, a structural-prior forecast for long extrapolations and futility decisions, and a second batch otherwise.⟧
+
+**Keywords:** Multivariate calibration; Sample-size planning; Learning curve; Identifiability; Bayesian forecasting; Near-infrared spectroscopy

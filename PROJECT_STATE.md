@@ -110,3 +110,13 @@ python3 build_manuscript.py && python3 build_supplementary.py && python3 build_l
 Requires: pip install -r code/requirements.txt; apt-get install libreoffice-math (else equations vanish from PDFs).
 Internal review material removed from the branch (kept in git history). Remaining for the USER: second author, affiliations,
 e-mail, reviewer e-mails.
+
+## 6. Revision state (2026-12-17) — ACA-26-5781, major revision
+Status: revised submission package built (`Target_Journal_Submission/submission_package_revision/ACA-26-5781_Revised_Submission.zip`,
+file guide inside). Sources: `manuscript/revision/` (assemble_manuscript.py -> build_docs.py; build_supplement.py; build_ancillary.py;
+build_package_revision.py; qa_numbers.py recomputes every new number from tables/TR*.csv). Base = SUBMITTED files (`manuscript/revision/base/`).
+Open items for the authors: confirm CRediT/AI-declaration wording, date, ORCID; deposit code (currently "on request"); extend the new
+raw-spectra analyses to the Tablets/CGL tasks if the Eigenvector archives become reachable (33/38 tasks now).
+Honest headline results: B-RPM not better than the pilot's own CV error on level (ridge 0.282 vs 0.262; PLS 0.253 vs 0.237); gain better
+from >=4x extrapolation; observability bound real but small (0.068 at n0=25); B-RPM-ML not better; sequential: guided planning ~ doubling on
+success (0.68 vs 0.72), 8 % vs 99 % budget on unattainable targets.

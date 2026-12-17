@@ -5,3 +5,5 @@ __pycache__/
 .pytest_cache/
 Target_Journal_Submission/code/data/cache/
 *.npz.tmp
+# extracted copy of the revision package (the zip next to it is tracked)
+Target_Journal_Submission/submission_package_revision/ACA-26-5781_Revised_Submission/

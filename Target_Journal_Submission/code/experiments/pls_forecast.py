@@ -120,6 +120,63 @@ def run_pilots(paths, cfg, jobs=2):
     return d
 
 
+def evaluate_pls(paths):
+    """PLS forecast evaluation (first 10 pilots, split 0, the 33 tasks with raw data).
+
+    Truth: stored expected PLS log-RMSEP (`truth_pls_logrmse`). Anchored forecast: pilot PLS CV error + the method's own forecast gain
+    (forecast_m(n) - CV_ridge(pilot)). Direct: the ridge forecast used as PLS forecast (what the first submission implicitly did).
+    FLAT-PLS: no-improvement rule on the pilot PLS CV error. Output: tables/TR3b_pls_forecast.csv, tables/TR3c_pls_paired.csv."""
+    from experiments.bayes_analysis import load_all, add_slope, paired, holm
+    df = load_all(paths["raw_out"])
+    df, _ = add_slope(df, paths["raw_out"])
+    anc = pd.read_csv(os.path.join(paths["results"], "pls_pilot_anchors.csv"))
+    tp = (df[df.method == "FLAT"].groupby(["task", "n0", "n"]).truth_pls_logrmse.first().rename("tpls").reset_index())
+    d = df[(df.split == 0) & (df.pilot < 10) & (df.ratio >= 2)].drop(columns=["truth_pls_logrmse"], errors="ignore")
+    d = d.merge(anc.drop(columns=["split"]), on=["task", "n0", "pilot"], how="inner").merge(tp, on=["task", "n0", "n"], how="left")
+    t0 = tp.assign(ratio_n=tp.n / tp.n0)
+    t0 = t0[t0.ratio_n == 1][["task", "n0", "tpls"]].rename(columns={"tpls": "t_pls_n0"})
+    d = d.merge(t0, on=["task", "n0"], how="left").rename(columns={"tpls": "truth_pls_logrmse"})
+    d["gain_fc_ridge"] = d.fc_logrmse - d.pilot_cv_logrmse
+    d["fc_pls_anch"] = d.pls_cv_logrmse + d.gain_fc_ridge
+    d["fc_pls_direct"] = d.fc_logrmse
+    d["err_anch"] = d.fc_pls_anch - d.truth_pls_logrmse
+    d["err_direct"] = d.fc_pls_direct - d.truth_pls_logrmse
+    d["gain_true_pls"] = d.truth_pls_logrmse - d.t_pls_n0
+    d["gain_err_anch"] = d.gain_fc_ridge - d.gain_true_pls
+    meths = ["FLAT", "B-RPM", "B-RPM-LOFO", "SLOPE-T", "RPM", "IPL3", "WEI"]
+    d = d[d.method.isin(meths)]
+    L = d.assign(a_anch=d.err_anch.abs(), a_dir=d.err_direct.abs(), a_gain=d.gain_err_anch.abs())
+    lvl = L.groupby(["task", "method"]).a_anch.mean().unstack()
+    lvd = L.groupby(["task", "method"]).a_dir.mean().unstack()
+    gn = L.groupby(["task", "method"]).a_gain.mean().unstack()
+    bias = L.groupby(["task", "method"]).err_anch.mean().unstack()
+    rows = []
+    for m in meths:
+        if m in lvl:
+            rows.append({"method": m, "n_tasks": int(lvl[m].notna().sum()), "level_mae_anchored": lvl[m].mean(), "level_mae_direct": lvd[m].mean(),
+                         "bias_anchored": bias[m].mean(), "gain_mae": gn[m].mean(), "level_median_anchored": lvl[m].median()})
+    T = pd.DataFrame(rows); T.to_csv(os.path.join(paths["tables"], "TR3b_pls_forecast.csv"), index=False)
+    out = []
+    for ref, m, T_, nm in (("FLAT", "B-RPM", lvl, "level"), ("SLOPE-T", "B-RPM", lvl, "level"), ("FLAT", "B-RPM", gn, "gain"),
+                           ("SLOPE-T", "B-RPM", gn, "gain"), ("IPL3", "B-RPM", lvl, "level"), ("RPM", "B-RPM", lvl, "level"),
+                           ("B-RPM", "B-RPM", lvd, "level_direct_vs_anchored")):
+        if ref not in T_ or m not in T_:
+            continue
+        if nm == "level_direct_vs_anchored":
+            r = paired(lvl["B-RPM"].values, lvd["B-RPM"].values)       # positive = anchored better than direct
+        else:
+            r = paired(T_[m].values, T_[ref].values)
+        out.append({"endpoint": nm, "method": m, "reference": ref, "mean_improvement": r["mean_diff"], "ci_lo": r["lo"], "ci_hi": r["hi"],
+                    "p": r["p"], "wins": r["wins"], "n_tasks": r["n"]})
+    P = pd.DataFrame(out); P.to_csv(os.path.join(paths["tables"], "TR3c_pls_paired.csv"), index=False)
+    # coverage of B-RPM 80% band around the anchored PLS forecast (band half-widths from the ridge forecast)
+    b = d[d.method == "B-RPM"].copy()
+    b["lo"] = b.pls_cv_logrmse + (b.lo80 - b.pilot_cv_logrmse); b["hi"] = b.pls_cv_logrmse + (b.hi80 - b.pilot_cv_logrmse)
+    cov = float(((b.truth_pls_logrmse >= b.lo) & (b.truth_pls_logrmse <= b.hi)).groupby(b.task).mean().mean())
+    print(T.round(3).to_string()); print(P.round(4).to_string()); print("B-RPM 80% band coverage on PLS truth (task mean):", round(cov, 3))
+    return T, P, cov
+
+
 if __name__ == "__main__":
     import yaml
     HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -132,6 +189,10 @@ if __name__ == "__main__":
     t0 = time.time()
     if what == "lv":
         run_lv(paths, cfg, jobs)
+    elif what == "eval":
+        evaluate_pls(paths)
     else:
         run_pilots(paths, cfg, jobs)
     print(f"{what} done in {time.time() - t0:.0f}s")
+
+
